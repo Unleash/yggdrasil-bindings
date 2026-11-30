@@ -10,14 +10,17 @@ use std::{
 
 use chrono::Utc;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use unleash_types::client_features::ClientFeatures;
 use unleash_types::client_metrics::MetricBucket;
+use unleash_types::{
+    client_features::ClientFeatures,
+    feature_sanitizing::{SanitizedUpdateMessage, WireUpdateMessage},
+};
 use unleash_yggdrasil::impact_metrics::{
     BucketMetricOptions, CollectedMetric, MetricLabels, MetricOptions,
 };
 use unleash_yggdrasil::{
     state::EnrichedContext, Context, EngineState, EvalWarning, ExtendedVariantDef,
-    ToggleDefinition, UpdateMessage, CORE_VERSION, KNOWN_STRATEGIES,
+    ToggleDefinition, CORE_VERSION, KNOWN_STRATEGIES,
 };
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 mod compat_glibc;
@@ -215,14 +218,28 @@ pub unsafe extern "C" fn take_state(
 ) -> *const c_char {
     let result = guard_result::<(), _>(|| {
         let guard = get_engine(engine_ptr)?;
-        let mut engine = recover_lock(&guard);
 
-        let toggles: UpdateMessage = get_json(json_ptr)?;
+        let SanitizedUpdateMessage {
+            update,
+            rejected_features,
+        } = get_json::<WireUpdateMessage>(json_ptr)?.try_into()?;
 
-        if let Some(warnings) = engine.take_state(toggles) {
-            Err(FFIError::PartialUpdate(warnings))
-        } else {
+        let engine = recover_lock(&guard);
+        let mut warnings = engine.take_state(update).unwrap_or_default();
+
+        warnings.extend(
+            rejected_features
+                .into_iter()
+                .map(|toggle_name| EvalWarning {
+                    toggle_name,
+                    message: "Feature is unparsable, this will fall back the default value".into(),
+                }),
+        );
+
+        if warnings.is_empty() {
             Ok(Some(()))
+        } else {
+            Err(FFIError::PartialUpdate(warnings))
         }
     });
 
@@ -441,7 +458,7 @@ pub unsafe extern "C" fn count_variant(
 pub unsafe extern "C" fn get_metrics(engine_ptr: *mut c_void) -> *mut c_char {
     let result = guard_result::<MetricBucket, _>(|| {
         let guard = get_engine(engine_ptr)?;
-        let mut engine = recover_lock(&guard);
+        let engine = recover_lock(&guard);
 
         Ok(engine.get_metrics(Utc::now()))
     });
@@ -752,7 +769,7 @@ pub unsafe extern "C" fn observe_histogram(
 mod tests {
     use super::*;
     use unleash_types::client_features::{
-        ClientFeature, ClientFeatures, Strategy, Variant, WeightType,
+        ClientFeature, ClientFeatures, Strategy, UpdateMessage, Variant, WeightType
     };
 
     #[test]
@@ -815,7 +832,7 @@ mod tests {
 
         unsafe {
             let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let mut engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
             let warnings = engine.take_state(UpdateMessage::FullResponse(client_features));
             drop(engine);
 
@@ -940,7 +957,7 @@ mod tests {
 
         unsafe {
             let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let mut engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
             let warnings = engine.take_state(UpdateMessage::FullResponse(client_features));
             drop(engine);
 
@@ -999,7 +1016,7 @@ mod tests {
 
         unsafe {
             let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let mut engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
             engine.take_state(UpdateMessage::FullResponse(client_features));
             drop(engine);
 
@@ -1058,7 +1075,7 @@ mod tests {
 
         unsafe {
             let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let mut engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
             engine.take_state(UpdateMessage::FullResponse(client_features));
             drop(engine);
 
