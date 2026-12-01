@@ -34,6 +34,8 @@ public final class NativeBridge {
 
   public static native String getCoreVersion();
 
+  public static native String getSpecVersion();
+
   // Free any ByteBuffer returned by the methods above
   public static native void flatBufFree(ByteBuffer buf);
 }
