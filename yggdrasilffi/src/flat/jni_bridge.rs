@@ -257,25 +257,6 @@ pub extern "system" fn Java_io_getunleash_engine_NativeBridge_getSpecVersion(
     .unwrap_or(std::ptr::null_mut())
 }
 
-#[no_mangle]
-pub extern "system" fn Java_io_getunleash_engine_NativeBridge_getSpecVersion(
-    mut env: JNIEnv,
-    _cls: JClass,
-) -> jstring {
-    let res = jni_guard(&mut env, |env| {
-        let ver: String = unsafe { CStr::from_ptr(get_spec_version()) }
-            .to_string_lossy()
-            .into_owned();
-
-        let jstr = env
-            .new_string(ver)
-            .map_err(|e| format!("new_string failed: {e}"))?;
-        Ok(jstr.into_raw())
-    });
-
-    res.unwrap_or(std::ptr::null_mut())
-}
-
 // ===== JNI: free returned buffers (cap == len) =====
 #[no_mangle]
 pub extern "system" fn Java_io_getunleash_engine_NativeBridge_flatBufFree(
