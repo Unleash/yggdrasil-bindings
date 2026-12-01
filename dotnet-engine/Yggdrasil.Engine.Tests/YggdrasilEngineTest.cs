@@ -76,6 +76,15 @@ public class Tests
     }
 
     [Test]
+    public void SpecVersionMatchesTheClientSpecificationUnderTest()
+    {
+        var packagePath = Path.Combine("..", "..", "..", "..", "..", "client-specification", "package.json");
+        var specPackage = JObject.Parse(File.ReadAllText(packagePath));
+
+        Assert.AreEqual(specPackage["version"]!.ToString(), YggdrasilEngine.GetSpecVersion());
+    }
+
+    [Test]
     public void TestClientSpec()
     {
         var yggdrasilEngine = new YggdrasilEngine();
