@@ -17,7 +17,7 @@ use unleash_yggdrasil::impact_metrics::{
 };
 use unleash_yggdrasil::{
     state::EnrichedContext, Context, EngineState, EvalWarning, ExtendedVariantDef,
-    ToggleDefinition, UpdateMessage, CORE_VERSION, KNOWN_STRATEGIES,
+    ToggleDefinition, UpdateMessage, CORE_VERSION, KNOWN_STRATEGIES, SUPPORTED_SPEC_VERSION,
 };
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 mod compat_glibc;
@@ -26,6 +26,9 @@ pub mod flat;
 
 static CORE_VERSION_CSTRING: std::sync::LazyLock<CString> =
     std::sync::LazyLock::new(|| CString::new(CORE_VERSION).expect("CString::new failed"));
+
+static SPEC_VERSION_CSTRING: std::sync::LazyLock<CString> =
+    std::sync::LazyLock::new(|| CString::new(SUPPORTED_SPEC_VERSION).expect("CString::new failed"));
 
 #[derive(Serialize, Deserialize)]
 struct Response<T> {
@@ -335,6 +338,15 @@ pub unsafe extern "C" fn built_in_strategies() -> *const c_char {
 #[no_mangle]
 pub unsafe extern "C" fn get_core_version() -> *const c_char {
     CORE_VERSION_CSTRING.as_ptr() as *const c_char
+}
+
+/// Returns the client specification version this library supports, in a semantic version format
+///
+/// # Safety
+/// This returns a constant string, you should not call free on the result of this
+#[no_mangle]
+pub unsafe extern "C" fn get_spec_version() -> *const c_char {
+    SPEC_VERSION_CSTRING.as_ptr() as *const c_char
 }
 
 /// Frees the memory allocated for a response message created by `check_enabled` or `check_variant`.

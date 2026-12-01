@@ -7,6 +7,7 @@ use crate::get_state;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::panic;
 use std::ptr::NonNull;
+use unleash_yggdrasil::SUPPORTED_SPEC_VERSION;
 
 // === C ABI from your library ===
 extern "C" {
@@ -254,6 +255,21 @@ pub extern "system" fn Java_io_getunleash_engine_NativeBridge_getCoreVersion(
 
     // If an exception was thrown, return null so JVM can continue.
     res.unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_getunleash_engine_NativeBridge_getSpecVersion(
+    mut env: JNIEnv,
+    _cls: JClass,
+) -> jstring {
+    jni_guard(&mut env, |env| {
+        let version = env
+            .new_string(SUPPORTED_SPEC_VERSION)
+            .map_err(|e| format!("new_string failed: {e}"))?;
+
+        Ok(version.into_raw())
+    })
+    .unwrap_or(std::ptr::null_mut())
 }
 
 // ===== JNI: free returned buffers (cap == len) =====
