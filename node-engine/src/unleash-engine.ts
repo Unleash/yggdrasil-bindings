@@ -1,9 +1,9 @@
 import {
-  type ClientFeatures,
+  emitFeatureRule as buildFeatureRule,
   type ClientFeature,
+  type ClientFeatures,
   type ClientFeaturesDelta,
   type EnabledResult,
-  emitFeatureRule as buildFeatureRule,
   getSpecVersion,
   getSupportedStrategies,
   getYggdrasilVersion,
