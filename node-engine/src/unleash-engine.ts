@@ -1,7 +1,9 @@
 import {
   type ClientFeatures,
+  type ClientFeature,
   type ClientFeaturesDelta,
   type EnabledResult,
+  emitFeatureRule as buildFeatureRule,
   getSpecVersion,
   getSupportedStrategies,
   getYggdrasilVersion,
@@ -13,6 +15,7 @@ import {
 import { type CustomStrategy, CustomStrategyHandler } from './custom-strategies.js';
 
 export type {
+  ClientFeature,
   ClientFeatures,
   ClientFeaturesDelta,
   CollectedMetric,
@@ -31,6 +34,12 @@ export interface Context {
 }
 
 export { getSpecVersion, getSupportedStrategies, getYggdrasilVersion };
+
+export class RuleEmitter {
+  buildFeatureRule(rule: ClientFeature): string {
+    return buildFeatureRule(rule);
+  }
+}
 
 export class UnleashEngine {
   wasmInterface: WasmInterface | null;

@@ -11,7 +11,7 @@ use messaging::messaging::{
     BuiltInStrategies, ContextMessage, CoreVersion, FeatureDefs, MetricsResponse, Response, Variant,
 };
 use unleash_yggdrasil::{
-    EngineState, ExtendedVariantDef, KNOWN_STRATEGIES, UpdateMessage, state::EnrichedContext,
+    state::EnrichedContext, EngineState, ExtendedVariantDef, UpdateMessage, KNOWN_STRATEGIES,
 };
 
 mod logging;
@@ -101,6 +101,7 @@ impl TryFrom<ContextMessage<'_>> for EnrichedContext {
                     .map(|entry| (entry.key().to_string(), entry.value()))
                     .collect::<HashMap<String, bool>>()
             }),
+            segment_rules: None,
         };
 
         Ok(context)

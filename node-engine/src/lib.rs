@@ -9,8 +9,9 @@ use tsify::{Ts, Tsify};
 use unleash_yggdrasil::{
     impact_metrics::{BucketMetricOptions, CollectedMetric, MetricOptions},
     state::{EnrichedContext, ExternalResultsRef, PropertiesRef},
-    ClientFeatures, EngineState, ExtendedVariantDef, MetricBucket, ToggleDefinition, UpdateMessage,
-    CORE_VERSION, KNOWN_STRATEGIES, SUPPORTED_SPEC_VERSION,
+    strategy_upgrade::upgrade,
+    ClientFeature, ClientFeatures, EngineState, ExtendedVariantDef, MetricBucket, ToggleDefinition,
+    UpdateMessage, CORE_VERSION, KNOWN_STRATEGIES, SUPPORTED_SPEC_VERSION,
 };
 use wasm_bindgen::prelude::*;
 
@@ -139,6 +140,7 @@ impl OwnedContext {
                 .external_results
                 .as_ref()
                 .map(ExternalResultsRef::Strings),
+            segment_rules: None,
         }
     }
 }
@@ -162,6 +164,18 @@ pub fn get_yggdrasil_version() -> String {
 #[wasm_bindgen(js_name = getSupportedStrategies)]
 pub fn get_supported_strategies() -> Vec<String> {
     KNOWN_STRATEGIES.iter().map(|s| s.to_string()).collect()
+}
+
+#[wasm_bindgen(js_name = emitFeatureRule)]
+pub fn emit_feature_rule(feature: JsValue) -> Result<String, JsError> {
+    let feature: ClientFeature = serde_wasm_bindgen::from_value(feature)?;
+    if let Some(strategies) = feature.strategies {
+        upgrade(&strategies, &HashMap::new())
+            .map_err(|_| JsError::new(&format!("Failed to emit rule for feature {}", feature.name)))
+            .map(Into::into)
+    } else {
+        Ok("false".into())
+    }
 }
 
 #[wasm_bindgen]
