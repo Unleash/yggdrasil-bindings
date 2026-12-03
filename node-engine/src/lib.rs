@@ -174,7 +174,7 @@ pub fn emit_feature_rule(feature: JsValue) -> Result<String, JsError> {
             .map_err(|_| JsError::new(&format!("Failed to emit rule for feature {}", feature.name)))
             .map(Into::into)
     } else {
-        Ok("false".into())
+        Ok("true".into())
     }
 }
 
