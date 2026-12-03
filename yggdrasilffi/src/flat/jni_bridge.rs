@@ -7,6 +7,8 @@ use crate::get_state;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::panic;
 use std::ptr::NonNull;
+use unleash_yggdrasil::CORE_VERSION;
+use unleash_yggdrasil::SUPPORTED_SPEC_VERSION;
 
 // === C ABI from your library ===
 extern "C" {
@@ -20,9 +22,6 @@ extern "C" {
     fn flat_built_in_strategies() -> Buf;
     fn flat_get_metrics(engine_ptr: *mut c_void) -> Buf;
     fn flat_buf_free(buf: Buf);
-
-    // Optional; if you don’t have it, we’ll fall back to Cargo version
-    fn get_core_version() -> *const c_char;
 }
 
 const NATIVE_EX_CLASS: &str = "io/getunleash/engine/NativeException";
@@ -233,27 +232,29 @@ pub extern "system" fn Java_io_getunleash_engine_NativeBridge_getCoreVersion(
     mut env: JNIEnv,
     _cls: JClass,
 ) -> jstring {
-    let res = jni_guard(&mut env, |env| {
-        // COMPUTE: get version string from native (or fallback)
-        let ver: String = unsafe {
-            let p = get_core_version();
-            if !p.is_null() {
-                // to_string_lossy never panics; copies into an owned String
-                CStr::from_ptr(p).to_string_lossy().into_owned()
-            } else {
-                env!("CARGO_PKG_VERSION").to_string()
-            }
-        };
-
-        // WRAP: create Java String
-        let jstr = env
-            .new_string(ver)
+    jni_guard(&mut env, |env| {
+        let version = env
+            .new_string(CORE_VERSION)
             .map_err(|e| format!("new_string failed: {e}"))?;
-        Ok(jstr.into_raw())
-    });
 
-    // If an exception was thrown, return null so JVM can continue.
-    res.unwrap_or(std::ptr::null_mut())
+        Ok(version.into_raw())
+    })
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_getunleash_engine_NativeBridge_getSpecVersion(
+    mut env: JNIEnv,
+    _cls: JClass,
+) -> jstring {
+    jni_guard(&mut env, |env| {
+        let version = env
+            .new_string(SUPPORTED_SPEC_VERSION)
+            .map_err(|e| format!("new_string failed: {e}"))?;
+
+        Ok(version.into_raw())
+    })
+    .unwrap_or(std::ptr::null_mut())
 }
 
 // ===== JNI: free returned buffers (cap == len) =====

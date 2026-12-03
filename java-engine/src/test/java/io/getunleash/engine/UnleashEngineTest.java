@@ -368,6 +368,16 @@ class UnleashEngineTest {
     assertTrue(coreVersion.split("\\.").length >= 3);
   }
 
+  @Test
+  void testSpecVersionMatchesTheClientSpecificationUnderTest() throws IOException {
+    Map<String, Object> specPackage =
+        new ObjectMapper()
+            .readValue(
+                Paths.get("client-specification/package.json").toFile(), new TypeReference<>() {});
+
+    assertEquals(specPackage.get("version"), UnleashEngine.getSpecVersion());
+  }
+
   private static Stream<Arguments> customStrategiesInput() {
     Context oneYesContext = new Context();
     oneYesContext.setProperties(mapOf("one", "yes"));

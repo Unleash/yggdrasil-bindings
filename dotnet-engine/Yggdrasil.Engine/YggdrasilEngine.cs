@@ -209,6 +209,8 @@ public sealed class YggdrasilEngine : IDisposable
         return InvokeNoMsg(FFI.ListKnownToggles, Flatbuffers.GetKnownToggles);
     }
 
+    public static string GetSpecVersion() => FFI.GetSpecVersion();
+
     private T Invoke<T>(NativeCall call, byte[] messageBuffer, Func<Buf, T> parse)
     {
         var buf = call(state, messageBuffer);

@@ -305,6 +305,16 @@ public class UnleashEngine {
     return NativeBridge.getCoreVersion();
   }
 
+  /**
+   * Which version of the Unleash client specification this engine supports. SDKs send it in the
+   * Unleash-Client-Spec header.
+   *
+   * @return The version string.
+   */
+  public static String getSpecVersion() {
+    return NativeBridge.getSpecVersion();
+  }
+
   public String getState() {
     return this.nativeEngine.getState();
   }
