@@ -46,6 +46,9 @@ internal static class FFI
 
         collect_metrics = Marshal.GetDelegateForFunctionPointer<CollectMetricsDelegate>(
             NativeLibLoader.LoadFunctionPointer(_libHandle, "flat_collect_metrics"));
+
+        get_spec_version = Marshal.GetDelegateForFunctionPointer<GetSpecVersionDelegate>(
+            NativeLibLoader.LoadFunctionPointer(_libHandle, "get_spec_version"));
     }
 
     // one delegate type to rule them all, lets us not have to deal with a ton of delegate types in the higher layers
@@ -82,6 +85,9 @@ internal static class FFI
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void FreeResponseDelegate(IntPtr ptr);
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate IntPtr GetSpecVersionDelegate();
+
     private static readonly NewEngineDelegate new_engine;
     private static readonly FreeEngineDelegate free_engine;
     private static readonly GetStateDelegate get_state;
@@ -105,6 +111,7 @@ internal static class FFI
     private static readonly BuiltInStrategiesDelegate built_in_strategies;
     private static readonly GetMetricsDelegate get_metrics;
     private static readonly CollectMetricsDelegate collect_metrics;
+    private static readonly GetSpecVersionDelegate get_spec_version;
 
     internal static Buf TakeState(IntPtr ptr, string json)
         => take_state(ptr, ToUtf8NullTerminated(json));
@@ -146,6 +153,8 @@ internal static class FFI
     internal static Buf CollectMetrics(IntPtr ptr) => collect_metrics(ptr);
 
     internal static void FreeBuf(Buf buf) => free_buffer(buf);
+
+    internal static string GetSpecVersion() => Marshal.PtrToStringAnsi(get_spec_version())!;
 
     internal static IntPtr NewEngine()
     {

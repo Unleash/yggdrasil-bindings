@@ -69,6 +69,8 @@ class YggdrasilEngine
   attach_function :count_variant, %i[pointer string string], :pointer
 
   attach_function :list_known_toggles, [:pointer], :pointer
+  
+  attach_function :get_spec_version, [], :string
 
   attach_function :define_counter, %i[pointer string string], :pointer
   attach_function :inc_counter, %i[pointer string int64 string], :pointer

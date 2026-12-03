@@ -18,6 +18,13 @@ end
 RSpec.describe YggdrasilEngine do
   let(:yggdrasil_engine) { YggdrasilEngine.new }
 
+  describe '.get_spec_version' do
+    it 'should match the client specification version under test' do
+      spec_package = JSON.parse(File.read('../client-specification/package.json'))
+      expect(YggdrasilEngine.get_spec_version).to eq(spec_package['version'])
+    end
+  end
+
   describe '#checking a toggle' do
     it 'that does not exist should yield a not found' do
       is_enabled = yggdrasil_engine.enabled?('missing-toggle', {})
