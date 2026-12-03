@@ -1,9 +1,9 @@
 import {
-  emitFeatureRule as buildFeatureRule,
   type ClientFeature,
   type ClientFeatures,
   type ClientFeaturesDelta,
   type EnabledResult,
+  emitFeatureRule,
   getSpecVersion,
   getSupportedStrategies,
   getYggdrasilVersion,
@@ -37,7 +37,7 @@ export { getSpecVersion, getSupportedStrategies, getYggdrasilVersion };
 
 export class RuleEmitter {
   buildFeatureRule(rule: ClientFeature): string {
-    return buildFeatureRule(rule);
+    return emitFeatureRule(rule);
   }
 }
 
