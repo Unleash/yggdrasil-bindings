@@ -5,9 +5,18 @@ on:
 jobs:
 
   publish:
+    permissions:
+        id-token: write
+
     runs-on: ubuntu-latest
 
     steps:
+      - name: NuGet login (OIDC → temp API key)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: david-unleash
+
       - uses: actions/checkout@v6
 
       - name: Set up .NET
@@ -55,7 +64,7 @@ jobs:
       - name: Publish package
         run: |
           cd dotnet-engine
-          dotnet nuget push Yggdrasil.Engine/bin/Release/*.nupkg --source https://api.nuget.org/v3/index.json --api-key ${{ secrets.NUGET_API_KEY }}
+          dotnet nuget push Yggdrasil.Engine/bin/Release/*.nupkg --source https://api.nuget.org/v3/index.json --api-key ${{ steps.login.outputs.NUGET_API_KEY }}
       - name: Make a tag for the dotnet release
         uses: actions/github-script@v8
         with:
