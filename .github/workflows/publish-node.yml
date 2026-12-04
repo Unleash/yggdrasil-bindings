@@ -37,7 +37,7 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install npm with trusted publishing support
-        run: npm install --global npm@11
+        run: npm install --global npm@12
 
       - name: Enable Corepack
         run: corepack enable
