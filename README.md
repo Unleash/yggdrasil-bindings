@@ -67,8 +67,9 @@ git clone --depth 5 --branch v6.1.0 https://github.com/Unleash/client-specificat
 `/client-specification` is already in `.gitignore`.
 
 Java is the exception: its `fetchClientSpecification` Gradle task downloads and
-unpacks its own copy, pinned by `clientSpecificationVersion` in
-`java-engine/gradle.properties`. Running `./gradlew test` needs no manual clone.
+unpacks its own copy, at the spec version `unleash-yggdrasil` declares in its
+`client-specification-version` file, found with `cargo metadata`. Running
+`./gradlew test` needs no manual clone, but needs `cargo` on the `PATH`.
 
 ## Rust FFI
 
