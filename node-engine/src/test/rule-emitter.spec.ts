@@ -1,9 +1,7 @@
 import { expect, test } from 'vitest';
-import { type ClientFeature, RuleEmitter } from '../../lib/unleash-engine';
+import { buildFeatureRule, type ClientFeature } from '../../lib/unleash-engine';
 
-test('smoke test for RuleEmitter', () => {
-  const emitter = new RuleEmitter();
-
+test('smoke test for buildFeatureRule', () => {
   const feature: ClientFeature = {
     name: 'test-feature',
     enabled: true,
@@ -41,7 +39,7 @@ test('smoke test for RuleEmitter', () => {
     ],
   };
 
-  const rule = emitter.buildFeatureRule(feature);
+  const rule = buildFeatureRule(feature);
 
   expect(rule).equal(
     '(true and (user_id == 123 and session_id in ["42"])) or 50% sticky on user_id | session_id | random[10000]',

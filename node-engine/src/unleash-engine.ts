@@ -35,10 +35,8 @@ export interface Context {
 
 export { getSpecVersion, getSupportedStrategies, getYggdrasilVersion };
 
-export class RuleEmitter {
-  buildFeatureRule(clientFeature: ClientFeature): string {
-    return emitFeatureRule(clientFeature);
-  }
+export function buildFeatureRule(clientFeature: ClientFeature): string {
+  return emitFeatureRule(clientFeature);
 }
 
 export class UnleashEngine {
