@@ -1,6 +1,6 @@
 {
   "name": "@unleash/yggdrasil-engine",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "Experimental wasm-bindgen bindings for the Yggdrasil engine",
   "main": "lib/unleash-engine.js",
   "types": "lib/unleash-engine.d.ts",
