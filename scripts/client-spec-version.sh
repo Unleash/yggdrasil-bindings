@@ -6,6 +6,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 spec_file=$(cargo metadata --format-version 1 --manifest-path yggdrasilffi/Cargo.toml |
-    jq -r '.packages[] | select(.name == "unleash-yggdrasil") | .manifest_path | sub("Cargo\\.toml$"; "client-specification-version")')
+    jq -j '.packages[] | select(.name == "unleash-yggdrasil") | .manifest_path | sub("Cargo\\.toml$"; "client-specification-version")')
 
 cat "$spec_file"
