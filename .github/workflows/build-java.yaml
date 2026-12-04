@@ -41,14 +41,6 @@ jobs:
         run: cargo build --release
       ## end build yggdrasil
 
-      ## Test requirements
-      - name: Get client spec
-        uses: actions/checkout@v6
-        with:
-          repository: Unleash/client-specification
-          ref: v6.1.0
-          path: client-specification
-
       - name: Setup Java
         uses: actions/setup-java@v5
         with:

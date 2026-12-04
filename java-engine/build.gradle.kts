@@ -351,7 +351,13 @@ abstract class FetchZip: DefaultTask() {
     }
 }
 
-val clientSpecificationVersion = providers.gradleProperty("clientSpecificationVersion")
+val clientSpecificationVersion = providers.exec {
+    commandLine("cargo", "metadata", "--format-version", "1", "--manifest-path", file("../yggdrasilffi/Cargo.toml").path)
+}.standardOutput.asText.map { metadata ->
+    val packages = (groovy.json.JsonSlurper().parseText(metadata) as Map<*, *>)["packages"] as List<*>
+    val yggdrasil = packages.map { it as Map<*, *> }.single { it["name"] == "unleash-yggdrasil" }
+    File(yggdrasil["manifest_path"] as String).resolveSibling("client-specification-version").readText()
+}
 val clientSpecificationUrlTemplate = providers.gradleProperty("clientSpecificationUrlTemplate")
 
 val clientSpecDir = layout.projectDirectory.dir("client-specification")
