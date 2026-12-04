@@ -21,7 +21,7 @@ Language-specific build and test instructions live in each binding's README.
 | `yggdrasilwasm/`                        | `wasm-bindgen` crate, published to npm as `@unleash/yggdrasil-wasm`.           |
 | `flat-buffer-defs/`                     | `enabled-message.fbs`, the FlatBuffers schema shared across the boundary.      |
 | `*-engine/`                             | The seven language bindings. See [Language bindings](#language-bindings).      |
-| `scripts/`                              | `bump-yggdrasil-core.py`, the release helper.                                  |
+| `scripts/`                              | `bump-yggdrasil-core.py`, the release helper, and `client-spec-version.sh`.    |
 | `test-data/`, `yggdrasilffi/testfiles/` | Test fixtures compiled into the Rust tests.                                    |
 
 > [!NOTE]
@@ -61,7 +61,7 @@ Every binding except Java resolves `client-specification/specifications` relativ
 to the repository root, so clone it once, here:
 
 ```
-git clone --depth 5 --branch v6.1.0 https://github.com/Unleash/client-specification.git client-specification
+git clone --depth 5 --branch v$(scripts/client-spec-version.sh) https://github.com/Unleash/client-specification.git client-specification
 ```
 
 `/client-specification` is already in `.gitignore`.
