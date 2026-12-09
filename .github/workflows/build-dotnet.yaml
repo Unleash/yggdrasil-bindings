@@ -51,11 +51,18 @@ jobs:
           echo "Listing yggdrasilffi build output:"
           dir target\release
 
+      - name: Read client spec version
+        id: client_spec
+        shell: bash
+        run: |
+          version=$(scripts/client-spec-version.sh)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Get client spec
         uses: actions/checkout@v6
         with:
           repository: Unleash/client-specification
-          ref: v6.1.0
+          ref: v${{ steps.client_spec.outputs.version }}
           path: client-specification
 
       - name: Set up .NET
