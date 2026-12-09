@@ -37,7 +37,7 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install npm with trusted publishing support
-        run: npm install --global npm@11
+        run: npm install --global npm@12
 
       - name: Enable Corepack
         run: corepack enable
@@ -72,9 +72,9 @@ jobs:
         id: version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - name: Publish to npm
+      - name: Stage package on npm
         if: ${{ !inputs.dry_run }}
-        run: npm publish --access public --tag "$NPM_TAG"
+        run: npm stage publish --access public --tag "$NPM_TAG"
         env:
           NPM_TAG: ${{ inputs.tag }}
 
