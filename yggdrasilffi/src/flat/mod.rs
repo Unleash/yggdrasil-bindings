@@ -98,7 +98,7 @@ pub extern "C" fn flat_buf_free(buf: Buf) {
 pub unsafe fn flat_take_state(engine_pointer: *mut c_void, toggles_pointer: *const c_char) -> Buf {
     let result = guard_result::<TakeStateResult, _>(|| {
         let guard = get_engine(engine_pointer)?;
-        let mut engine = recover_lock(&guard);
+        let engine = recover_lock(&guard);
         let toggles: UpdateMessage = get_json(toggles_pointer)
             .map_err(|_| FlatError::InvalidState("Your features does not parse".to_string()))?;
         let res = engine.take_state(toggles);
@@ -308,7 +308,7 @@ pub unsafe extern "C" fn flat_built_in_strategies() -> Buf {
 pub unsafe extern "C" fn flat_get_metrics(engine_pointer: *mut c_void) -> Buf {
     let result = guard_result::<MetricBucket, _>(|| {
         let guard = get_engine(engine_pointer)?;
-        let mut engine = recover_lock(&guard);
+        let engine = recover_lock(&guard);
         Ok(engine.get_metrics(Utc::now()))
     });
     MetricsResponse::build_response(result)
@@ -585,7 +585,7 @@ pub unsafe extern "C" fn flat_observe_histogram(
 pub unsafe extern "C" fn flat_collect_metrics(engine_ptr: *mut c_void) -> Buf {
     let result = guard_result::<MetricMeasurement, _>(|| {
         let guard = get_engine(engine_ptr)?;
-        let mut engine = recover_lock(&guard);
+        let engine = recover_lock(&guard);
         let impact_metrics = engine.collect_impact_metrics();
         let bucket = engine.get_metrics(Utc::now());
         if bucket.is_none() && impact_metrics.is_empty() {

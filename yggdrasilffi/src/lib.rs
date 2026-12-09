@@ -218,7 +218,7 @@ pub unsafe extern "C" fn take_state(
 ) -> *const c_char {
     let result = guard_result::<(), _>(|| {
         let guard = get_engine(engine_ptr)?;
-        let mut engine = recover_lock(&guard);
+        let engine = recover_lock(&guard);
 
         let toggles: UpdateMessage = get_json(json_ptr)?;
 
@@ -453,7 +453,7 @@ pub unsafe extern "C" fn count_variant(
 pub unsafe extern "C" fn get_metrics(engine_ptr: *mut c_void) -> *mut c_char {
     let result = guard_result::<MetricBucket, _>(|| {
         let guard = get_engine(engine_ptr)?;
-        let mut engine = recover_lock(&guard);
+        let engine = recover_lock(&guard);
 
         Ok(engine.get_metrics(Utc::now()))
     });
@@ -827,7 +827,7 @@ mod tests {
 
         unsafe {
             let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let mut engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
             let warnings = engine.take_state(UpdateMessage::FullResponse(client_features));
             drop(engine);
 
@@ -952,7 +952,7 @@ mod tests {
 
         unsafe {
             let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let mut engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
             let warnings = engine.take_state(UpdateMessage::FullResponse(client_features));
             drop(engine);
 
@@ -1011,7 +1011,7 @@ mod tests {
 
         unsafe {
             let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let mut engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
             engine.take_state(UpdateMessage::FullResponse(client_features));
             drop(engine);
 
@@ -1070,7 +1070,7 @@ mod tests {
 
         unsafe {
             let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let mut engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
             engine.take_state(UpdateMessage::FullResponse(client_features));
             drop(engine);
 

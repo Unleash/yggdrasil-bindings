@@ -5,6 +5,7 @@ use std::{
     cell::RefCell,
     fmt::{Display, Formatter},
 };
+use unleash_types::client_features::PayloadType;
 use unleash_types::client_metrics::MetricBucket;
 use unleash_yggdrasil::impact_metrics::CollectedMetric;
 use unleash_yggdrasil::{EvalWarning, ExtendedVariantDef, ToggleDefinition};
@@ -317,7 +318,14 @@ impl FlatMessage<Result<Option<ResponseMessage<ExtendedVariantDef>>, FlatError>>
             Ok(Some(response)) => match response.message {
                 Some(variant) => {
                     let payload_offset = variant.payload.as_ref().map(|payload| {
-                        let payload_type_offset = builder.create_string(&payload.payload_type);
+                        let payload_type = match payload.payload_type {
+                            PayloadType::Json => "json",
+                            PayloadType::Csv => "csv",
+                            PayloadType::String => "string",
+                            PayloadType::Number => "number",
+                        };
+
+                        let payload_type_offset = builder.create_string(&payload_type);
                         let value_offset = builder.create_string(&payload.value);
 
                         let mut variant_payload = VariantPayloadBuilder::new(builder);
