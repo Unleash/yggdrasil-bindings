@@ -325,7 +325,7 @@ impl FlatMessage<Result<Option<ResponseMessage<ExtendedVariantDef>>, FlatError>>
                             PayloadType::Number => "number",
                         };
 
-                        let payload_type_offset = builder.create_string(&payload_type);
+                        let payload_type_offset = builder.create_string(payload_type);
                         let value_offset = builder.create_string(&payload.value);
 
                         let mut variant_payload = VariantPayloadBuilder::new(builder);
