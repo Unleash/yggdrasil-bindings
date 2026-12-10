@@ -10,6 +10,7 @@ use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
+use unleash_types::client_features::PayloadType;
 use unleash_yggdrasil::impact_metrics::{BucketMetricOptions, CollectedMetric, MetricOptions};
 use unleash_yggdrasil::state::EnrichedContext;
 use unleash_yggdrasil::{
@@ -351,7 +352,14 @@ fn variant_to_tuple<'py>(
     let payload = match variant.payload {
         Some(payload) => {
             let dict = PyDict::new(py);
-            dict.set_item(intern!(py, "type"), payload.payload_type)?;
+            let payload_type = match payload.payload_type {
+                PayloadType::Json => "json",
+                PayloadType::Csv => "csv",
+                PayloadType::String => "string",
+                PayloadType::Number => "number",
+            };
+
+            dict.set_item(intern!(py, "type"), payload_type)?;
             dict.set_item(intern!(py, "value"), payload.value)?;
             Some(dict)
         }
