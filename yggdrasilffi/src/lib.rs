@@ -4,6 +4,7 @@ use std::{
     fmt::{self, Display, Formatter},
     panic::{self, AssertUnwindSafe},
     str::Utf8Error,
+    sync::Arc,
 };
 
 use chrono::Utc;
@@ -147,8 +148,15 @@ fn parse_custom_results(
     Ok(Some(results))
 }
 
-unsafe fn get_engine<'a>(engine_ptr: *mut c_void) -> Result<&'a EngineState, FFIError> {
-    unsafe { engine_ptr.cast::<EngineState>().as_ref() }.ok_or(FFIError::NullError)
+unsafe fn get_engine(engine_ptr: *mut c_void) -> Result<Arc<EngineState>, FFIError> {
+    if engine_ptr.is_null() {
+        return Err(FFIError::NullError);
+    }
+    let engine_ptr = engine_ptr.cast::<EngineState>().cast_const();
+    unsafe {
+        Arc::increment_strong_count(engine_ptr);
+        Ok(Arc::from_raw(engine_ptr))
+    }
 }
 
 /// Instantiates a new engine. Returns a pointer to the engine.
@@ -159,7 +167,9 @@ unsafe fn get_engine<'a>(engine_ptr: *mut c_void) -> Result<&'a EngineState, FFI
 /// `free_engine` and passing in the pointer returned by this method. Failure to do so will result in a leak.
 #[no_mangle]
 pub extern "C" fn new_engine() -> *mut c_void {
-    Box::into_raw(Box::new(EngineState::default())).cast::<c_void>()
+    Arc::into_raw(Arc::new(EngineState::default()))
+        .cast_mut()
+        .cast::<c_void>()
 }
 
 /// Frees the memory allocated for the engine.
@@ -178,7 +188,7 @@ pub unsafe extern "C" fn free_engine(engine_ptr: *mut c_void) {
         return;
     }
     unsafe {
-        drop(Box::from_raw(engine_ptr.cast::<EngineState>()));
+        drop(Arc::from_raw(engine_ptr.cast::<EngineState>().cast_const()));
     }
 }
 
