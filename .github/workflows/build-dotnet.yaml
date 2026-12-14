@@ -12,6 +12,7 @@ on:
       - main
     paths:
       - "dotnet-engine/**"
+      - ".github/workflows/build-dotnet.yaml"
   workflow_dispatch:
 
 jobs:

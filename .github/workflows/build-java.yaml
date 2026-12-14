@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - 'java-engine/**/*.java'
+      - '.github/workflows/build-java.yaml'
   workflow_dispatch:
 
 
