@@ -12,6 +12,7 @@ on:
       - main
     paths:
       - "dotnet-engine/**"
+  workflow_dispatch:
 
 jobs:
   build-binaries:
