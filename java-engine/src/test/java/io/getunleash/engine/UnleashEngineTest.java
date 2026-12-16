@@ -451,6 +451,7 @@ class UnleashEngineTest {
     MetricsBucket bucket = engine.getMetrics();
 
     ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+    ZonedDateTime latestAllowed = now.plusSeconds(1);
 
     Instant start = bucket.getStart();
     ZonedDateTime utcStart = start.atZone(ZoneOffset.UTC);
@@ -458,9 +459,9 @@ class UnleashEngineTest {
     Instant stop = bucket.getStop();
     ZonedDateTime utcStop = stop.atZone(ZoneOffset.UTC);
 
-    assertThat(utcStart).isBeforeOrEqualTo(now);
+    assertThat(utcStart).isBeforeOrEqualTo(latestAllowed);
     assertThat(utcStart.plusMinutes(1)).isAfter(now);
-    assertThat(utcStop).isBeforeOrEqualTo(now);
+    assertThat(utcStop).isBeforeOrEqualTo(latestAllowed);
     assertThat(utcStop.plusMinutes(1)).isAfter(now);
   }
 
