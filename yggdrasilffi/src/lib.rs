@@ -737,6 +737,8 @@ pub unsafe extern "C" fn observe_histogram(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+    use std::time::{Duration, Instant};
     use unleash_types::client_features::{
         ClientFeature, ClientFeatures, Strategy, Variant, WeightType,
     };
@@ -1050,6 +1052,78 @@ mod tests {
             assert_eq!(state.features[0].name, "test-toggle");
             assert_eq!(state.version, 2);
         }
+    }
+
+    #[test]
+    fn evaluations_succeed_while_state_is_replaced_from_another_thread() {
+        let engine_address = new_engine() as usize;
+        let state_json = |enabled: bool| {
+            CString::new(format!(
+                r#"{{"version":2,"features":[{{"name":"concurrent-toggle","enabled":{enabled},"strategies":[{{"name":"default"}}]}}]}}"#
+            ))
+            .unwrap()
+        };
+        let take_state_ok = |enabled: bool| unsafe {
+            let json = state_json(enabled);
+            let response_ptr = take_state(engine_address as *mut c_void, json.as_ptr());
+            let response: Response<()> =
+                serde_json::from_str(CStr::from_ptr(response_ptr).to_str().unwrap()).unwrap();
+            free_response(response_ptr as *mut c_char);
+            response.status_code == ResponseCode::Ok
+        };
+
+        assert!(take_state_ok(true));
+        let updates_done = AtomicBool::new(false);
+        let last_evaluation = AtomicU8::new(u8::MAX);
+
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    let toggle_name = CString::new("concurrent-toggle").unwrap();
+                    let context = CString::new("{}").unwrap();
+                    let custom_strategy_results = CString::new("{}").unwrap();
+                    while !updates_done.load(Ordering::Acquire) {
+                        unsafe {
+                            let response_ptr = check_enabled(
+                                engine_address as *mut c_void,
+                                toggle_name.as_ptr(),
+                                context.as_ptr(),
+                                custom_strategy_results.as_ptr(),
+                            );
+                            let response: Response<bool> = serde_json::from_str(
+                                CStr::from_ptr(response_ptr).to_str().unwrap(),
+                            )
+                            .unwrap();
+                            free_response(response_ptr as *mut c_char);
+                            assert!(response.status_code == ResponseCode::Ok);
+                            let enabled = response.value.expect("Expected an evaluation result");
+                            last_evaluation.store(enabled as u8, Ordering::Release);
+                        }
+                    }
+                });
+            }
+
+            scope.spawn(|| {
+                let every_update_was_evaluated = (0..1_000).all(|update| {
+                    let enabled = update % 2 == 1;
+                    if !take_state_ok(enabled) {
+                        return false;
+                    }
+                    let deadline = Instant::now() + Duration::from_secs(10);
+                    while last_evaluation.load(Ordering::Acquire) != enabled as u8 {
+                        if Instant::now() > deadline {
+                            return false;
+                        }
+                        std::thread::yield_now();
+                    }
+                    true
+                });
+                updates_done.store(true, Ordering::Release);
+                assert!(every_update_was_evaluated);
+            });
+        });
+
+        unsafe { free_engine(engine_address as *mut c_void) };
     }
 
     #[test]
