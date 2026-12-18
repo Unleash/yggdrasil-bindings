@@ -2,10 +2,9 @@ use std::{
     collections::HashMap,
     ffi::{c_char, c_void, CStr, CString},
     fmt::{self, Display, Formatter},
-    mem::forget,
     panic::{self, AssertUnwindSafe},
     str::Utf8Error,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::Arc,
 };
 
 use chrono::Utc;
@@ -37,8 +36,6 @@ struct Response<T> {
     error_message: Option<String>,
 }
 
-type RawPointerDataType = Mutex<EngineState>;
-type ManagedEngine = Arc<RawPointerDataType>;
 type CustomStrategyResults = HashMap<String, bool>;
 
 #[derive(Serialize, Deserialize, PartialEq, Eq)]
@@ -151,22 +148,14 @@ fn parse_custom_results(
     Ok(Some(results))
 }
 
-unsafe fn get_engine(engine_ptr: *mut c_void) -> Result<ManagedEngine, FFIError> {
+unsafe fn get_engine(engine_ptr: *mut c_void) -> Result<Arc<EngineState>, FFIError> {
     if engine_ptr.is_null() {
         return Err(FFIError::NullError);
     }
-    let arc_instance = Arc::from_raw(engine_ptr as *const RawPointerDataType);
-
-    let cloned_arc = arc_instance.clone();
-    forget(arc_instance);
-
-    Ok(cloned_arc)
-}
-
-fn recover_lock<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
-    match lock.lock() {
-        Ok(guard) => guard,
-        Err(poisoned) => poisoned.into_inner(),
+    let engine_ptr = engine_ptr.cast::<EngineState>().cast_const();
+    unsafe {
+        Arc::increment_strong_count(engine_ptr);
+        Ok(Arc::from_raw(engine_ptr))
     }
 }
 
@@ -178,9 +167,9 @@ fn recover_lock<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
 /// `free_engine` and passing in the pointer returned by this method. Failure to do so will result in a leak.
 #[no_mangle]
 pub extern "C" fn new_engine() -> *mut c_void {
-    let engine = Mutex::new(EngineState::default());
-    let arc = Arc::new(engine);
-    Arc::into_raw(arc) as *mut c_void
+    Arc::into_raw(Arc::new(EngineState::default()))
+        .cast_mut()
+        .cast::<c_void>()
 }
 
 /// Frees the memory allocated for the engine.
@@ -198,7 +187,9 @@ pub unsafe extern "C" fn free_engine(engine_ptr: *mut c_void) {
     if engine_ptr.is_null() {
         return;
     }
-    drop(Arc::from_raw(engine_ptr as *const RawPointerDataType));
+    unsafe {
+        drop(Arc::from_raw(engine_ptr.cast::<EngineState>().cast_const()));
+    }
 }
 
 /// Takes a JSON string representing a set of toggles. Returns a JSON encoded response object
@@ -217,9 +208,7 @@ pub unsafe extern "C" fn take_state(
     json_ptr: *const c_char,
 ) -> *const c_char {
     let result = guard_result::<(), _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
-
+        let engine = get_engine(engine_ptr)?;
         let toggles: UpdateMessage = get_json(json_ptr)?;
 
         if let Some(warnings) = engine.take_state(toggles) {
@@ -241,8 +230,8 @@ pub unsafe extern "C" fn take_state(
 #[no_mangle]
 pub unsafe extern "C" fn get_state(engine_ptr: *mut c_void) -> *const c_char {
     let result = guard_result::<ClientFeatures, _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
+
         Ok(Some(engine.get_state()))
     });
 
@@ -268,8 +257,7 @@ pub unsafe extern "C" fn check_enabled(
     custom_strategy_results_ptr: *const c_char,
 ) -> *const c_char {
     let result = guard_result::<bool, _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let toggle_name = get_str(toggle_name_ptr)?;
         let context: Context = get_json(context_ptr)?;
@@ -302,8 +290,7 @@ pub unsafe extern "C" fn check_variant(
     custom_strategy_results_ptr: *const c_char,
 ) -> *const c_char {
     let result = guard_result::<ExtendedVariantDef, _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let toggle_name = get_str(toggle_name_ptr)?;
         let context: Context = get_json(context_ptr)?;
@@ -393,8 +380,7 @@ pub unsafe extern "C" fn count_toggle(
     let enabled = enabled & 1 == 1;
 
     let result = guard_result::<(), _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let toggle_name = get_str(toggle_name_ptr)?;
 
@@ -424,8 +410,7 @@ pub unsafe extern "C" fn count_variant(
     variant_name_ptr: *const c_char,
 ) -> *const c_char {
     let result = guard_result::<(), _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let toggle_name = get_str(toggle_name_ptr)?;
         let variant_name = get_str(variant_name_ptr)?;
@@ -452,8 +437,7 @@ pub unsafe extern "C" fn count_variant(
 #[no_mangle]
 pub unsafe extern "C" fn get_metrics(engine_ptr: *mut c_void) -> *mut c_char {
     let result = guard_result::<MetricBucket, _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         Ok(engine.get_metrics(Utc::now()))
     });
@@ -474,8 +458,7 @@ pub unsafe extern "C" fn should_emit_impression_event(
     toggle_name_ptr: *const c_char,
 ) -> *mut c_char {
     let result = guard_result::<bool, _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let toggle_name = unsafe { get_str(toggle_name_ptr)? };
 
@@ -499,8 +482,7 @@ pub unsafe extern "C" fn should_emit_impression_event(
 #[no_mangle]
 pub unsafe extern "C" fn list_known_toggles(engine_ptr: *mut c_void) -> *mut c_char {
     let result = guard_result::<Vec<ToggleDefinition>, _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         Ok(Some(engine.list_known_toggles()))
     });
@@ -526,8 +508,7 @@ pub unsafe extern "C" fn define_counter(
     help_ptr: *const c_char,
 ) -> *mut c_char {
     let result = guard_result::<(), _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let name = get_str(name_ptr)?;
         let help = get_str(help_ptr)?;
@@ -558,8 +539,7 @@ pub unsafe extern "C" fn inc_counter(
     labels_ptr: *const c_char,
 ) -> *mut c_char {
     let result = guard_result::<(), _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let name = get_str(name_ptr)?;
 
@@ -586,8 +566,7 @@ pub unsafe extern "C" fn inc_counter(
 #[no_mangle]
 pub unsafe extern "C" fn collect_impact_metrics(engine_ptr: *mut c_void) -> *mut c_char {
     let result = guard_result::<Vec<CollectedMetric>, _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         Ok(Some(engine.collect_impact_metrics()))
     });
@@ -612,8 +591,7 @@ pub unsafe extern "C" fn restore_impact_metrics(
     metrics_ptr: *const c_char,
 ) -> *mut c_char {
     let result = guard_result::<(), _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let metrics: Vec<CollectedMetric> = get_json(metrics_ptr)?;
         engine.restore_impact_metrics(metrics);
@@ -641,8 +619,7 @@ pub unsafe extern "C" fn define_gauge(
     help_ptr: *const c_char,
 ) -> *mut c_char {
     let result = guard_result::<(), _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let name = get_str(name_ptr)?;
         let help = get_str(help_ptr)?;
@@ -673,8 +650,7 @@ pub unsafe extern "C" fn set_gauge(
     labels_ptr: *const c_char,
 ) -> *mut c_char {
     let result = guard_result::<(), _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let name = get_str(name_ptr)?;
 
@@ -710,8 +686,7 @@ pub unsafe extern "C" fn define_histogram(
     buckets_ptr: *const c_char,
 ) -> *mut c_char {
     let result = guard_result::<(), _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let name = get_str(name_ptr)?;
         let help = get_str(help_ptr)?;
@@ -743,8 +718,7 @@ pub unsafe extern "C" fn observe_histogram(
     labels_ptr: *const c_char,
 ) -> *mut c_char {
     let result = guard_result::<(), _>(|| {
-        let guard = get_engine(engine_ptr)?;
-        let engine = recover_lock(&guard);
+        let engine = get_engine(engine_ptr)?;
 
         let name = get_str(name_ptr)?;
 
@@ -763,6 +737,8 @@ pub unsafe extern "C" fn observe_histogram(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+    use std::time::{Duration, Instant};
     use unleash_types::client_features::{
         ClientFeature, ClientFeatures, Strategy, Variant, WeightType,
     };
@@ -826,10 +802,8 @@ mod tests {
         };
 
         unsafe {
-            let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = get_engine(engine_ptr).expect("Expected a valid engine pointer");
             let warnings = engine.take_state(UpdateMessage::FullResponse(client_features));
-            drop(engine);
 
             let string_response =
                 check_enabled(engine_ptr, toggle_name_ptr, context_ptr, results_ptr);
@@ -951,10 +925,8 @@ mod tests {
         };
 
         unsafe {
-            let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = get_engine(engine_ptr).expect("Expected a valid engine pointer");
             let warnings = engine.take_state(UpdateMessage::FullResponse(client_features));
-            drop(engine);
 
             let string_response =
                 check_variant(engine_ptr, toggle_name_ptr, context_ptr, results_ptr);
@@ -1010,10 +982,8 @@ mod tests {
         };
 
         unsafe {
-            let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = get_engine(engine_ptr).expect("Expected a valid engine pointer");
             engine.take_state(UpdateMessage::FullResponse(client_features));
-            drop(engine);
 
             let string_response = super::list_known_toggles(engine_ptr);
             let response = CStr::from_ptr(string_response).to_str().unwrap();
@@ -1069,10 +1039,8 @@ mod tests {
         };
 
         unsafe {
-            let engine_guard = get_engine(engine_ptr).expect("Expected a valid engine pointer");
-            let engine = engine_guard.lock().expect("Failed to lock engine mutex");
+            let engine = get_engine(engine_ptr).expect("Expected a valid engine pointer");
             engine.take_state(UpdateMessage::FullResponse(client_features));
-            drop(engine);
 
             let string_response = get_state(engine_ptr);
             let response = CStr::from_ptr(string_response).to_str().unwrap();
@@ -1084,6 +1052,78 @@ mod tests {
             assert_eq!(state.features[0].name, "test-toggle");
             assert_eq!(state.version, 2);
         }
+    }
+
+    #[test]
+    fn evaluations_succeed_while_state_is_replaced_from_another_thread() {
+        let engine_address = new_engine() as usize;
+        let state_json = |enabled: bool| {
+            CString::new(format!(
+                r#"{{"version":2,"features":[{{"name":"concurrent-toggle","enabled":{enabled},"strategies":[{{"name":"default"}}]}}]}}"#
+            ))
+            .unwrap()
+        };
+        let take_state_ok = |enabled: bool| unsafe {
+            let json = state_json(enabled);
+            let response_ptr = take_state(engine_address as *mut c_void, json.as_ptr());
+            let response: Response<()> =
+                serde_json::from_str(CStr::from_ptr(response_ptr).to_str().unwrap()).unwrap();
+            free_response(response_ptr as *mut c_char);
+            response.status_code == ResponseCode::Ok
+        };
+
+        assert!(take_state_ok(true));
+        let updates_done = AtomicBool::new(false);
+        let last_evaluation = AtomicU8::new(u8::MAX);
+
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    let toggle_name = CString::new("concurrent-toggle").unwrap();
+                    let context = CString::new("{}").unwrap();
+                    let custom_strategy_results = CString::new("{}").unwrap();
+                    while !updates_done.load(Ordering::Acquire) {
+                        unsafe {
+                            let response_ptr = check_enabled(
+                                engine_address as *mut c_void,
+                                toggle_name.as_ptr(),
+                                context.as_ptr(),
+                                custom_strategy_results.as_ptr(),
+                            );
+                            let response: Response<bool> = serde_json::from_str(
+                                CStr::from_ptr(response_ptr).to_str().unwrap(),
+                            )
+                            .unwrap();
+                            free_response(response_ptr as *mut c_char);
+                            assert!(response.status_code == ResponseCode::Ok);
+                            let enabled = response.value.expect("Expected an evaluation result");
+                            last_evaluation.store(enabled as u8, Ordering::Release);
+                        }
+                    }
+                });
+            }
+
+            scope.spawn(|| {
+                let every_update_was_evaluated = (0..1_000).all(|update| {
+                    let enabled = update % 2 == 1;
+                    if !take_state_ok(enabled) {
+                        return false;
+                    }
+                    let deadline = Instant::now() + Duration::from_secs(10);
+                    while last_evaluation.load(Ordering::Acquire) != enabled as u8 {
+                        if Instant::now() > deadline {
+                            return false;
+                        }
+                        std::thread::yield_now();
+                    }
+                    true
+                });
+                updates_done.store(true, Ordering::Release);
+                assert!(every_update_was_evaluated);
+            });
+        });
+
+        unsafe { free_engine(engine_address as *mut c_void) };
     }
 
     #[test]
